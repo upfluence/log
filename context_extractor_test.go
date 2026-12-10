@@ -81,3 +81,61 @@ func TestLeveledContextExtractor(t *testing.T) {
 	l.WithContext(subContext{}).Info("buz")
 	assert.Equal(t, 0, len(s.r.Fields()))
 }
+
+func TestFieldsDedup(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		have func(Logger) Logger
+		want []record.Field
+	}{
+		{
+			name: "later extractor wins",
+			have: func(l Logger) Logger { return l.WithContext(subContext{}) },
+			want: []record.Field{
+				Field("other", "value"),
+				Field("source", "second extractor"),
+			},
+		},
+		{
+			name: "context wins over outer field",
+			have: func(l Logger) Logger {
+				return l.WithField(Field("source", "field")).WithContext(subContext{})
+			},
+			want: []record.Field{
+				Field("other", "value"),
+				Field("source", "second extractor"),
+			},
+		},
+		{
+			name: "inner field wins over context",
+			have: func(l Logger) Logger {
+				return l.WithContext(subContext{}).WithField(Field("source", "field"))
+			},
+			want: []record.Field{
+				Field("other", "value"),
+				Field("source", "field"),
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var (
+				s recordSink
+
+				l = NewLogger(
+					WithContextExtractor(
+						staticContextExtractor{f: Field("source", "first extractor")},
+					),
+					WithContextExtractor(staticContextExtractor{f: Field("other", "value")}),
+					WithContextExtractor(
+						staticContextExtractor{f: Field("source", "second extractor")},
+					),
+					WithSink(&s),
+				)
+			)
+
+			tt.have(l).Error("foo")
+
+			assert.Equal(t, tt.want, s.r.Fields())
+		})
+	}
+}
