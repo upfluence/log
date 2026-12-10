@@ -6,7 +6,6 @@ require (
 	github.com/sirupsen/logrus v1.6.0
 	github.com/stretchr/testify v1.11.1
 	github.com/upfluence/errors v0.2.19
-	github.com/upfluence/pkg v1.14.0
 )
 
 require (

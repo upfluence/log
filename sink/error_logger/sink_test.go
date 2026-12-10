@@ -9,7 +9,6 @@ import (
 	"github.com/upfluence/log"
 	"github.com/upfluence/log/logtest"
 	"github.com/upfluence/log/record"
-	"github.com/upfluence/pkg/pointers"
 )
 
 type report struct {
@@ -28,6 +27,8 @@ func (mr *mockReporter) Report(err error, opts reporter.ReportOptions) {
 }
 
 func TestSink(t *testing.T) {
+	errLevel := record.Error
+
 	for _, tt := range []struct {
 		opts []logtest.RecordOption
 
@@ -37,7 +38,7 @@ func TestSink(t *testing.T) {
 			reports: []report{
 				{
 					err:  errors.New("default msg"),
-					opts: reporter.ReportOptions{Depth: 2, Tags: map[string]any{}, ReportedLevel: pointers.Ptr(record.Error)},
+					opts: reporter.ReportOptions{Depth: 2, Tags: map[string]any{}, ReportedLevel: &errLevel},
 				},
 			},
 		},
@@ -46,7 +47,7 @@ func TestSink(t *testing.T) {
 			reports: []report{
 				{
 					err:  errors.New("err1"),
-					opts: reporter.ReportOptions{Depth: 2, Tags: map[string]any{}, ReportedLevel: pointers.Ptr(record.Error)},
+					opts: reporter.ReportOptions{Depth: 2, Tags: map[string]any{}, ReportedLevel: &errLevel},
 				},
 			},
 		},
@@ -61,7 +62,7 @@ func TestSink(t *testing.T) {
 					opts: reporter.ReportOptions{
 						Depth:         2,
 						Tags:          map[string]any{"foo": "bar"},
-						ReportedLevel: pointers.Ptr(record.Error),
+						ReportedLevel: &errLevel,
 					},
 				},
 			},
@@ -73,11 +74,11 @@ func TestSink(t *testing.T) {
 			reports: []report{
 				{
 					err:  errors.New("err1"),
-					opts: reporter.ReportOptions{Depth: 2, Tags: map[string]any{}, ReportedLevel: pointers.Ptr(record.Error)},
+					opts: reporter.ReportOptions{Depth: 2, Tags: map[string]any{}, ReportedLevel: &errLevel},
 				},
 				{
 					err:  errors.New("err2"),
-					opts: reporter.ReportOptions{Depth: 2, Tags: map[string]any{}, ReportedLevel: pointers.Ptr(record.Error)},
+					opts: reporter.ReportOptions{Depth: 2, Tags: map[string]any{}, ReportedLevel: &errLevel},
 				},
 			},
 		},
