@@ -2,31 +2,63 @@ package logtest
 
 import (
 	"context"
+	"strings"
+	"sync/atomic"
 	"testing"
+
+	"github.com/upfluence/errors"
 
 	"github.com/upfluence/log"
 	"github.com/upfluence/log/record"
+	"github.com/upfluence/log/sink"
 	"github.com/upfluence/log/sink/writer"
 )
 
-func WrapTestingLogger(t testing.TB) log.Logger {
+// WrapTestingLogger returns a logger writing its records to t.Log. The
+// options are applied after the default sink, e.g. a context extractor or a
+// sink also recording the records:
+//
+//	logtest.WrapTestingLogger(t, log.WithSink(multi.NewSink(rec, logtest.NewTestingSink(t))))
+func WrapTestingLogger(t testing.TB, opts ...log.LoggerOption) log.Logger {
 	return &testingLogger{
 		t: t,
 		Logger: log.NewLogger(
-			log.WithSink(
-				writer.NewSink(writer.NewFastFormatter(), &testingWriter{t: t}),
-			),
+			append([]log.LoggerOption{log.WithSink(NewTestingSink(t))}, opts...)...,
 		),
 	}
 }
 
-type testingWriter struct {
-	t testing.TB
+// NewTestingSink returns a sink writing the records to t.Log, one call per
+// record. The records logged once the test ended, e.g. by a goroutine still
+// running, are dropped: t.Log panics then.
+func NewTestingSink(t testing.TB) sink.Sink {
+	ts := testingSink{t: t, formatter: writer.NewFastFormatter()}
+
+	t.Cleanup(func() { ts.done.Store(true) })
+
+	return &ts
 }
 
-func (tw *testingWriter) Write(p []byte) (int, error) {
-	tw.t.Log(string(p))
-	return len(p), nil
+type testingSink struct {
+	t         testing.TB
+	formatter writer.Formatter
+	done      atomic.Bool
+}
+
+func (ts *testingSink) Log(r record.Record) error {
+	if ts.done.Load() {
+		return nil
+	}
+
+	var b strings.Builder
+
+	if err := ts.formatter.Format(&b, r); err != nil {
+		return errors.Wrap(err, "cant format the record")
+	}
+
+	ts.t.Log(b.String())
+
+	return nil
 }
 
 type testingLogger struct {
